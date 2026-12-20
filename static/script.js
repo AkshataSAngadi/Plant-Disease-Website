@@ -1,3 +1,4 @@
+
 const input = document.getElementById("leafImage");
 const preview = document.getElementById("preview");
 const form = document.getElementById("uploadForm");
@@ -21,7 +22,7 @@ form.addEventListener("submit", async (event) => {
         return;
     }
 
-    result.textContent = "Uploading image...";
+    result.textContent = "Analysing leaf image... Please wait.";
 
     const data = new FormData();
     data.append("image", input.files[0]);
@@ -33,8 +34,18 @@ form.addEventListener("submit", async (event) => {
         });
 
         const output = await response.json();
-        result.textContent = output.message || output.error;
-    } catch {
-        result.textContent = "Unable to connect to the server.";
+
+        if (!response.ok) {
+            throw new Error(output.error || "Prediction failed.");
+        }
+
+        result.textContent =
+            "Disease: " + output.prediction +
+            "\nConfidence: " + output.confidence + "%" +
+            "\n" + output.message;
+
+    } catch (error) {
+        console.error("Prediction error:", error);
+        result.textContent = "Error: " + error.message;
     }
 });
