@@ -3,22 +3,25 @@ const input = document.getElementById("leafImage");
 const preview = document.getElementById("preview");
 const form = document.getElementById("uploadForm");
 const result = document.getElementById("result");
+const analyseButton = form.querySelector('button[type="submit"]');
 
+// Display selected image
 input.addEventListener("change", () => {
     const file = input.files[0];
 
     if (file) {
         preview.src = URL.createObjectURL(file);
         preview.style.display = "block";
-        result.textContent = "";
+        result.replaceChildren();
     }
 });
 
+// Create a result section
 function addDetail(container, heading, value) {
     const section = document.createElement("div");
 
     section.style.margin = "15px 0";
-    section.style.padding = "12px";
+    section.style.padding = "15px";
     section.style.background = "#f1f8f2";
     section.style.borderRadius = "8px";
     section.style.textAlign = "left";
@@ -29,12 +32,14 @@ function addDetail(container, heading, value) {
 
     const description = document.createElement("p");
     description.textContent = value || "Information unavailable.";
+    description.style.lineHeight = "1.6";
 
     section.appendChild(title);
     section.appendChild(description);
     container.appendChild(section);
 }
 
+// Submit image for prediction
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
@@ -43,10 +48,12 @@ form.addEventListener("submit", async (event) => {
         return;
     }
 
-    result.textContent = "Analysing leaf image. Please wait...";
-
     const data = new FormData();
     data.append("image", input.files[0]);
+
+    analyseButton.disabled = true;
+    analyseButton.textContent = "Analysing...";
+    result.textContent = "Analysing leaf image. Please wait...";
 
     try {
         const response = await fetch("/predict", {
@@ -54,15 +61,7 @@ form.addEventListener("submit", async (event) => {
             body: data
         });
 
-        const text = await response.text();
-
-        let output;
-
-        try {
-            output = JSON.parse(text);
-        } catch {
-            throw new Error("Server returned an invalid response. Please check Render logs.");
-        }
+        const output = await response.json();
 
         if (!response.ok) {
             throw new Error(output.error || "Image analysis failed.");
@@ -79,14 +78,19 @@ form.addEventListener("submit", async (event) => {
         addDetail(result, "Confidence", output.confidence + "%");
         addDetail(result, "Symptoms", output.symptoms);
         addDetail(result, "Precautions", output.precautions);
-        addDetail(result, "Treatment", output.treatment);
+        addDetail(result, "Scientific Treatment", output.treatment);
 
         const message = document.createElement("p");
-        message.textContent = output.message;
+        message.textContent = output.message || "Analysis completed.";
         result.appendChild(message);
 
     } catch (error) {
         console.error("Prediction error:", error);
+
         result.textContent = "Error: " + error.message;
+
+    } finally {
+        analyseButton.disabled = false;
+        analyseButton.textContent = "Analyse Leaf";
     }
 });
