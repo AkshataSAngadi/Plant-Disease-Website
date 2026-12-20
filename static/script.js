@@ -14,6 +14,27 @@ input.addEventListener("change", () => {
     }
 });
 
+function addDetail(container, heading, value) {
+    const section = document.createElement("div");
+
+    section.style.margin = "15px 0";
+    section.style.padding = "12px";
+    section.style.background = "#f1f8f2";
+    section.style.borderRadius = "8px";
+    section.style.textAlign = "left";
+
+    const title = document.createElement("h3");
+    title.textContent = heading;
+    title.style.color = "#176b3a";
+
+    const description = document.createElement("p");
+    description.textContent = value || "Information unavailable.";
+
+    section.appendChild(title);
+    section.appendChild(description);
+    container.appendChild(section);
+}
+
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
@@ -22,7 +43,7 @@ form.addEventListener("submit", async (event) => {
         return;
     }
 
-    result.textContent = "Analysing leaf image... Please wait.";
+    result.textContent = "Analysing leaf image. Please wait...";
 
     const data = new FormData();
     data.append("image", input.files[0]);
@@ -33,16 +54,36 @@ form.addEventListener("submit", async (event) => {
             body: data
         });
 
-        const output = await response.json();
+        const text = await response.text();
 
-        if (!response.ok) {
-            throw new Error(output.error || "Prediction failed.");
+        let output;
+
+        try {
+            output = JSON.parse(text);
+        } catch {
+            throw new Error("Server returned an invalid response. Please check Render logs.");
         }
 
-        result.textContent =
-            "Disease: " + output.prediction +
-            "\nConfidence: " + output.confidence + "%" +
-            "\n" + output.message;
+        if (!response.ok) {
+            throw new Error(output.error || "Image analysis failed.");
+        }
+
+        result.replaceChildren();
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Disease Analysis Results";
+        result.appendChild(heading);
+
+        addDetail(result, "Crop Name", output.crop);
+        addDetail(result, "Disease Name", output.prediction);
+        addDetail(result, "Confidence", output.confidence + "%");
+        addDetail(result, "Symptoms", output.symptoms);
+        addDetail(result, "Precautions", output.precautions);
+        addDetail(result, "Treatment", output.treatment);
+
+        const message = document.createElement("p");
+        message.textContent = output.message;
+        result.appendChild(message);
 
     } catch (error) {
         console.error("Prediction error:", error);
